@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  # 1. MongoDB Database Service
+  mongo:
+    image: mongo:latest
+    container_name: mongodb_comp3123
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      # Persist data so it survives container restarts
+      - mongo-data:/data/db
+
+  # 2. Backend Service (Node/Express API)
+  backend:
+    build: 
+      context: ./backend # Path to the backend directory
+      dockerfile: Dockerfile
+    container_name: comp3123_backend
+    restart: always
+    # Map the host port 3001 to the container port 3001
+    ports:
+      - "3001:3001"
+    environment:
+      # Inject environment variables needed by server.js
+      # CRITICAL: Use the service name 'mongo' for the connection URI
+      MONGO_URI: mongodb://mongo:27017/comp3123_assigment1
+      PORT: 3001
+      JWT_SECRET: YOUR_VERY_SECURE_RANDOM_SECRET_KEY_DOCKER
+      UPLOAD_PATH: public/uploads
+    volumes:
+      # Persist uploaded images/files
+      - backend-uploads:/app/backend/public/uploads
+      # Use the 'depends_on' key to ensure MongoDB is ready before starting the backend
+    depends_on:
+      - mongo
+
+  # 3. Frontend Service (React/Nginx)
+  frontend:
+    build: 
+      context: ./frontend # Path to the frontend directory
+      dockerfile: Dockerfile
+    container_name: comp3123_frontend
+    restart: always
+    # Map host port 8080 (or any available port) to container port 80
+    ports:
+      - "8081:80"
+    # The frontend needs the backend to be running to fetch data
+    depends_on:
+      - backend
+    
+
+# Define named volumes for persistent data storage
+volumes:
+  mongo-data:
+  backend-uploads:
